@@ -14,7 +14,7 @@ s4 = load_script("04_backends.py")
 s5 = load_script("05_subagents.py")
 s6 = load_script("06_skills_and_memory.py")
 s7 = load_script("07_human_in_the_loop.py")
-s8 = load_script("08_research_agent.py")
+s13 = load_script("13_research_agent.py")
 
 FILE_TOOLS = {"ls", "read_file", "write_file", "edit_file", "delete", "glob", "grep"}
 
@@ -211,7 +211,7 @@ def test_human_can_edit_or_reject_the_publish_call():
     assert "rejected publishing" in tool_results(result)[-1]
 
 
-# --- 08 ---------------------------------------------------------------------------------
+# --- 13 ---------------------------------------------------------------------------------
 def _capstone(tmp_path, decision):
     main = FakeToolModel([
         tool_call("write_todos", todos=[{"content": "Research", "status": "in_progress"},
@@ -226,14 +226,14 @@ def _capstone(tmp_path, decision):
         ai("Recommendation: HNSW."),
     ])
     researcher = FakeToolModel([tool_call("search_library", query="HNSW IVF memory"), ai("- HNSW: 1.5x to 2x RAM")])
-    agent = s8.build_agent(main, data_dir=tmp_path, researcher_model=researcher)
+    agent = s13.build_agent(main, data_dir=tmp_path, researcher_model=researcher)
     asked = []
 
     def decide(action):
         asked.append((action["name"], action["args"]["file_path"]))
         return decision
 
-    state = s8.run(agent, "HNSW or IVF?", decide=decide, show=False)
+    state = s13.run(agent, "HNSW or IVF?", decide=decide, show=False)
     return state, asked
 
 
@@ -249,7 +249,7 @@ def test_capstone_plans_delegates_uses_a_skill_and_saves_after_approval(tmp_path
     results = [m.text for m in state["messages"] if m.type == "tool"]
     assert results[1] == "- HNSW: 1.5x to 2x RAM"                        # the researcher's one report
     assert "permission denied for write on /skills/tech-brief/SKILL.md" in results[3]
-    assert "hacked" not in (s8.WORKSPACE / "skills" / "tech-brief" / "SKILL.md").read_text()
+    assert "hacked" not in (s13.WORKSPACE / "skills" / "tech-brief" / "SKILL.md").read_text()
     assert (tmp_path / "memories" / "AGENTS.md").exists()                # memory seeded for the next run
 
 

@@ -1,4 +1,4 @@
-"""Step 8: everything together, a research agent that plans, delegates, follows a skill,
+"""Step 13: everything together, a research agent that plans, delegates, follows a skill,
 remembers you, and asks before it saves anything to your disk.
 
     you ─► main agent ── write_todos ──────────► plan in state                (step 2)
@@ -14,7 +14,7 @@ One filesystem, four places (CompositeBackend, step 4):
     /briefs/     .deep_agent/briefs on disk   the result  (permission: interrupt = ask first)
     everything else  state                    scratch, gone when the thread ends
 
-Run:  uv run 08_research_agent.py "HNSW or IVF for 5 million vectors?"
+Run:  uv run 13_research_agent.py "HNSW or IVF for 5 million vectors?"
 """
 
 import shutil

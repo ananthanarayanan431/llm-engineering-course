@@ -32,7 +32,7 @@ An agent is a loop where the model decides which tools to call until a task is d
 | 09 | [MCP Server & Client](09-MCP-Server-and-Client) | Build an MCP server; use it from an agent, MCP Inspector and Claude | own |
 | 10 | [Agentic RAG](10-Agentic-RAG) | Grade → rewrite → retry → generate with citations → groundedness check | own |
 | 11 | [Multi-Agent Supervisor](11-Multi-Agent-Supervisor) | Supervisor and sub-agents, handoffs, when *not* to use multi-agent | own |
-| 12 | [Deep Agents](12-Deep-Agents) | The `create_deep_agent` harness: planning, virtual filesystem, backends, subagents, skills, memory, approvals and permissions | own |
+| 12 | [Deep Agents](12-Deep-Agents) | The `create_deep_agent` harness in 13 steps: planning, virtual filesystem, backends, subagents, skills, memory, approvals, streaming, context management, typed output, code execution | own |
 
 > The Part A projects use the legacy `AgentExecutor` / `initialize_agent` APIs. LangChain 1.x replaces them with `create_agent` (project 07). Do Part A for the ideas and Part B for how agents are built today.
 
