@@ -258,3 +258,76 @@ def test_capstone_rejected_save_writes_nothing(tmp_path):
     assert len(asked) == 1
     assert list((tmp_path / "briefs").iterdir()) == []
     assert state["messages"][-1].text == "Recommendation: HNSW."
+
+
+# --- regressions from code review ---------------------------------------------------------
+def test_lone_punctuation_in_a_query_matches_nothing():
+    assert search_facts("quantum chromodynamics ?") == []
+    assert s1.search_library.invoke({"query": "? ! ."}) == "No facts found. Try different keywords."
+
+
+def test_plan_is_printed_even_when_written_in_the_same_turn_as_a_search(capsys):
+    from langchain_core.messages import AIMessage
+
+    plan_and_search = AIMessage(content="", tool_calls=[
+        {"name": "write_todos", "id": "c1", "args": {"todos": [{"content": "Research", "status": "in_progress"}]}},
+        {"name": "search_library", "id": "c2", "args": {"query": "HNSW"}},
+    ])
+    state = s2.run(s2.build_agent(FakeToolModel([plan_and_search, ai("Done.")])), "compare")
+    assert state["messages"][-2].name == "search_library"      # the plan result is NOT the last message
+    assert capsys.readouterr().out.count("Plan, version") == 1  # yet the plan was shown, once
+
+
+def test_unknown_todo_status_does_not_break_the_progress_display(tmp_path, capsys):
+    assert s2.format_todos([{"content": "x", "status": "done"}]) == "  [?] x"
+
+    main = FakeToolModel([
+        tool_call("write_todos", todos=[{"content": "Research", "status": "done"}]),  # not a valid status
+        ai("Recovered."),
+    ])
+    state = s13.run(s13.build_agent(main, data_dir=tmp_path), "go", thread_id="bad-plan")
+    assert "[?] Research" in capsys.readouterr().out
+    assert state["messages"][-1].text == "Recovered."           # the run went on after the bad call
+
+
+def test_two_subagents_pausing_at_once_are_each_approved(tmp_path):
+    from langchain_core.messages import AIMessage
+
+    two_tasks = AIMessage(content="", tool_calls=[
+        {"name": "task", "id": "t1", "args": {"description": "Write brief A", "subagent_type": "researcher"}},
+        {"name": "task", "id": "t2", "args": {"description": "Write brief B", "subagent_type": "researcher"}},
+    ])
+    researcher = FakeToolModel([
+        tool_call("write_file", file_path="/briefs/a.md", content="A"),
+        tool_call("write_file", file_path="/briefs/b.md", content="B"),
+        ai("saved"), ai("saved"),
+    ])
+    agent = s13.build_agent(FakeToolModel([two_tasks, ai("Both saved.")]), data_dir=tmp_path,
+                            researcher_model=researcher)
+    asked = []
+
+    def decide(action):
+        asked.append(action["args"]["file_path"])
+        return {"type": "approve"}
+
+    state = s13.run(agent, "two briefs", thread_id="parallel", decide=decide, show=False)
+    assert sorted(asked) == ["/briefs/a.md", "/briefs/b.md"]    # both pauses reached the human
+    assert sorted(p.name for p in (tmp_path / "briefs").iterdir()) == ["a.md", "b.md"]
+    assert state["messages"][-1].text == "Both saved."
+
+
+def test_resume_with_groups_decisions_under_each_interrupt_id():
+    from types import SimpleNamespace
+
+    from helpers import pending_actions, resume_with
+
+    interrupts = [
+        SimpleNamespace(id="i1", value={"action_requests": [{"name": "a"}, {"name": "b"}]}),
+        SimpleNamespace(id="i2", value={"action_requests": [{"name": "c"}]}),
+    ]
+    assert [action["name"] for action in pending_actions(interrupts)] == ["a", "b", "c"]
+    command = resume_with(interrupts, lambda action: {"type": "approve", "for": action["name"]})
+    assert command.resume == {
+        "i1": {"decisions": [{"type": "approve", "for": "a"}, {"type": "approve", "for": "b"}]},
+        "i2": {"decisions": [{"type": "approve", "for": "c"}]},
+    }

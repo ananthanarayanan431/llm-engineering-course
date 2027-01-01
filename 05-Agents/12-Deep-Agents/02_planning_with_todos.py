@@ -41,19 +41,21 @@ def build_agent(model):
 
 
 def format_todos(todos: list[dict]) -> str:
-    return "\n".join(f"  {ICONS[todo['status']]} {todo['content']}" for todo in todos)
+    return "\n".join(f"  {ICONS.get(todo.get('status'), '[?]')} {todo.get('content', '')}" for todo in todos)
 
 
 def run(agent, request: str, show: bool = True) -> dict:
     """Stream the run and print the plan each time the agent rewrites it. Returns the final state."""
     state: dict = {}
-    version = 0
+    version, shown = 0, None
     for state in agent.stream(user(request), stream_mode="values"):
         todos = state.get("todos") or []
-        last = state["messages"][-1]
-        if show and todos and last.type == "tool" and last.name == "write_todos":
+        # Compare with the last plan we printed. (Checking "was the last message a write_todos
+        # result?" would miss a plan written in the same turn as another tool call.)
+        if show and todos and todos != shown:
             version += 1
             print(f"\nPlan, version {version}:\n{format_todos(todos)}")
+        shown = todos or shown
     return state
 
 

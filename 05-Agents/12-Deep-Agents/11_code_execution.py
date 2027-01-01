@@ -25,9 +25,8 @@ from pathlib import Path
 from deepagents import create_deep_agent
 from deepagents.backends import LocalShellBackend
 from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.types import Command
 
-from helpers import print_trace, user
+from helpers import pending_actions, print_trace, resume_with, user
 from llm_config import get_chat_model
 
 SYSTEM_PROMPT = (
@@ -54,21 +53,21 @@ def build_agent(model, workdir: str | Path, checkpointer=None):
 
 def pending_commands(result: dict) -> list[str]:
     """The shell commands waiting for approval, or [] if the run finished."""
-    interrupts = result.get("__interrupt__")
-    return [action["args"]["command"] for action in interrupts[0].value["action_requests"]] if interrupts else []
+    return [action["args"]["command"] for action in pending_actions(result.get("__interrupt__"))]
 
 
 def run(agent, request: str, approve, thread_id: str = "code-1") -> dict:
     """Run to the end. `approve(command) -> bool` decides each command."""
     config = {"configurable": {"thread_id": thread_id}}
+
+    def decide(action: dict) -> dict:
+        if approve(action["args"]["command"]):
+            return {"type": "approve"}
+        return {"type": "reject", "message": "The user did not allow this command. Do not retry it."}
+
     result = agent.invoke(user(request), config)
-    while commands := pending_commands(result):
-        decisions = [
-            {"type": "approve"} if approve(command)
-            else {"type": "reject", "message": "The user did not allow this command. Do not retry it."}
-            for command in commands
-        ]
-        result = agent.invoke(Command(resume={"decisions": decisions}), config)
+    while interrupts := result.get("__interrupt__"):
+        result = agent.invoke(resume_with(interrupts, decide), config)
     return result
 
 

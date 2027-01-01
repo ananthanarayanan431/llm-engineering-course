@@ -77,9 +77,11 @@ First matching rule wins. No match = allowed. Permissions do not limit shell com
 ## Human approval
 ```python
 result = agent.invoke(inputs, config)
-actions = result["__interrupt__"][0].value["action_requests"]        # [{"name", "args", "description"}]
-agent.invoke(Command(resume={"decisions": [decision, ...]}), config)  # one per action, same order, same thread
+interrupts = result["__interrupt__"]                  # one per pause; usually one, more with parallel subagents
+actions = interrupts[0].value["action_requests"]      # [{"name", "args", "description"}]
+agent.invoke(Command(resume={i.id: {"decisions": [decision, ...]} for i in interrupts}), config)
 ```
+One decision per action, in the same order, on the same thread. With exactly one pause you may also send `Command(resume={"decisions": [...]})`; with several, LangGraph requires the id form. When streaming, read the pauses from `agent.get_state(config).interrupts`.
 | Decision | Shape |
 |---|---|
 | approve | `{"type": "approve"}` |

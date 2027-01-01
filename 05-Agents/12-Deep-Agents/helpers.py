@@ -1,4 +1,6 @@
-"""Small helpers shared by the numbered scripts: message building and 'spies'.
+"""Small helpers shared by the numbered scripts: message building, approvals and 'spies'.
+
+pending_actions / resume_with handle human approval when one OR several pauses are waiting.
 
 The spies show what the harness adds behind your back:
   ToolSpy    which tools the model is offered on each call
@@ -8,6 +10,7 @@ The spies show what the harness adds behind your back:
 from deepagents.backends.utils import create_file_data
 from langchain.agents.middleware import AgentMiddleware
 from langchain_core.callbacks import BaseCallbackHandler
+from langgraph.types import Command
 
 
 def user(text: str, files: dict[str, str] | None = None) -> dict:
@@ -36,6 +39,24 @@ def print_trace(result: dict, start: int = 0) -> None:
     for name, args in tool_calls(result, start):
         first = str(next(iter(args.values()), ""))
         print(f"  tool call -> {name}({first[:70]!r})")
+
+
+def pending_actions(interrupts) -> list[dict]:
+    """Every tool call waiting for a human, across ALL pending interrupts."""
+    return [action for interrupt in interrupts or [] for action in interrupt.value["action_requests"]]
+
+
+def resume_with(interrupts, decide) -> Command:
+    """Build the resume command: `decide(action) -> decision dict` is asked once per waiting call.
+
+    A run can have several interrupts pending at once (two subagents working in parallel can
+    each pause). LangGraph then needs to know which answer belongs to which pause, so the
+    decisions are grouped under each interrupt's id. This form also works for a single pause.
+    """
+    return Command(resume={
+        interrupt.id: {"decisions": [decide(action) for action in interrupt.value["action_requests"]]}
+        for interrupt in interrupts
+    })
 
 
 class ToolSpy(AgentMiddleware):

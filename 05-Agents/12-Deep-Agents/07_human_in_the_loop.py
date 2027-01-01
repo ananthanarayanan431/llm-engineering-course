@@ -4,7 +4,7 @@ An agent that can write files and call tools needs two kinds of limits:
 
   interrupt_on   "ask a human before this TOOL runs"       (publishing, paying, deleting)
         the run pauses -> result["__interrupt__"] -> you answer with
-        Command(resume={"decisions": [...]}): approve, edit the arguments, or reject.
+        Command(resume={interrupt.id: {"decisions": [...]}}): approve, edit the arguments, or reject.
         This is the HumanInTheLoopMiddleware from project 07, switched on with one argument.
 
   permissions    "this PATH is read-only / off limits"     (sources, secrets)
@@ -23,17 +23,18 @@ Run:  uv run 07_human_in_the_loop.py   (you type the decision)
 from deepagents import FilesystemPermission, create_deep_agent
 from langchain.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.types import Command
 
-from helpers import print_trace, user
+import helpers
+from helpers import print_trace, resume_with, user
 from llm_config import get_chat_model
 
 PUBLISHED: list[dict] = []  # stands in for a real side effect (a CMS, an email, a pull request)
 
 SYSTEM_PROMPT = (
     "You are a research assistant. Source material is in /sources/. Write drafts under /drafts/. "
-    "When asked to publish, call publish_report with a title and the full text. If a tool call is "
-    "denied or rejected, do not retry it: explain what happened and stop."
+    "When asked to publish, call publish_report with a title and the full text. If a file operation "
+    "is denied, do not retry it: note it and continue with the rest of the request. If publishing is "
+    "rejected, do not retry it: keep the draft, explain what happened and stop."
 )
 FILES = {
     "/sources/hnsw.md": "HNSW keeps the whole graph in RAM: roughly 1.5x to 2x the size of the raw vectors.",
@@ -78,8 +79,15 @@ def make_decision(action: dict, choice: str, new_title: str | None = None) -> di
 
 def pending_actions(result: dict) -> list[dict]:
     """The tool calls waiting for a human, or [] if the run finished."""
-    interrupts = result.get("__interrupt__")
-    return interrupts[0].value["action_requests"] if interrupts else []
+    return helpers.pending_actions(result.get("__interrupt__"))
+
+
+def ask_human(action: dict) -> dict:
+    print(f"\nPAUSED before {action['name']}: title={action['args'].get('title')!r}")
+    answer = input("approve / edit / reject? ").strip().lower()
+    choice = {"": "approve", "a": "approve", "y": "approve", "yes": "approve", "e": "edit"}.get(answer, answer)
+    title = input("New title: ") if choice == "edit" else None
+    return make_decision(action, choice, title)
 
 
 def main() -> None:
@@ -91,14 +99,9 @@ def main() -> None:
     )
     result = agent.invoke(user(request, files=FILES), config)
 
-    while actions := pending_actions(result):
-        decisions = []
-        for action in actions:  # one decision per paused call, in the same order
-            print(f"\nPAUSED before {action['name']}: title={action['args'].get('title')!r}")
-            choice = input("approve / edit / reject? ").strip().lower() or "approve"
-            title = input("New title: ") if choice == "edit" else None
-            decisions.append(make_decision(action, choice, title))
-        result = agent.invoke(Command(resume={"decisions": decisions}), config)  # same thread_id!
+    while interrupts := result.get("__interrupt__"):
+        # one decision per paused call; resume_with groups them by interrupt id (see helpers.py)
+        result = agent.invoke(resume_with(interrupts, ask_human), config)  # same thread_id!
 
     print()
     print_trace(result)

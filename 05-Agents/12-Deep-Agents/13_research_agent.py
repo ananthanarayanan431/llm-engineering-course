@@ -25,9 +25,8 @@ from deepagents import FilesystemPermission, create_deep_agent
 from deepagents.backends import CompositeBackend, FilesystemBackend, StateBackend
 from langchain.agents.middleware import TodoListMiddleware
 from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.types import Command
 
-from helpers import user
+from helpers import resume_with, user
 from library import search_library
 from llm_config import get_chat_model
 
@@ -95,16 +94,14 @@ def build_agent(model, data_dir: Path = DATA_DIR, researcher_model=None, checkpo
     )
 
 
-def run_until_pause(agent, payload, config: dict, show: bool = True) -> list[dict]:
-    """Stream one leg of the run, printing progress. Returns the actions waiting for approval."""
-    pending: list[dict] = []
+def run_until_pause(agent, payload, config: dict, show: bool = True) -> tuple:
+    """Stream one leg of the run, printing progress. Returns the interrupts waiting for approval."""
     printed = run_until_pause.printed  # tool-call ids already shown (a resumed run replays the paused call)
     for namespace, update in agent.stream(payload, config, stream_mode="updates", subgraphs=True):
         who = "researcher" if namespace else "main"
         for node, node_update in update.items():
             if node == "__interrupt__":
-                pending = [action for interrupt in node_update for action in interrupt.value["action_requests"]]
-                continue
+                continue  # read from saved state below: the stream repeats a subagent's pause at each level
             for message in (node_update or {}).get("messages", []):
                 if not show:
                     continue
@@ -115,10 +112,11 @@ def run_until_pause(agent, payload, config: dict, show: bool = True) -> list[dic
                     if call["name"] == "write_todos":
                         marks = {"pending": " ", "in_progress": ">", "completed": "x"}
                         print("  [main      ] plan: " + "  ".join(
-                            f"[{marks[todo['status']]}] {todo['content']}" for todo in call["args"]["todos"]))
+                            f"[{marks.get(todo.get('status'), '?')}] {todo.get('content', '')}"
+                            for todo in call["args"].get("todos", []) if isinstance(todo, dict)))
                     else:
                         print(f"  [{who:10}] {call['name']}({str(next(iter(call['args'].values()), ''))[:60]!r})")
-    return pending
+    return agent.get_state(config).interrupts  # every pause still waiting, each with its id
 
 
 run_until_pause.printed = set()
@@ -128,8 +126,8 @@ def run(agent, request: str, thread_id: str = "brief-1", decide=None, show: bool
     """Run to completion. `decide(action) -> decision dict` answers each approval request."""
     config = {"configurable": {"thread_id": thread_id}}
     payload = user(request)
-    while pending := run_until_pause(agent, payload, config, show):
-        payload = Command(resume={"decisions": [(decide or ask_human)(action) for action in pending]})
+    while interrupts := run_until_pause(agent, payload, config, show):
+        payload = resume_with(interrupts, decide or ask_human)  # answers grouped by interrupt id
     return agent.get_state(config).values
 
 

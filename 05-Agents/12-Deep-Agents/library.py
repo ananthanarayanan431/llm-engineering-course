@@ -24,7 +24,7 @@ _STOPWORDS = {"a", "an", "and", "the", "is", "of", "or", "to", "in", "for", "wit
 
 def search_facts(query: str, limit: int = 3) -> list[str]:
     """Rank facts by how many query words they share. Plain Python, no embeddings."""
-    words = {w.strip(".,?!()").lower() for w in query.split()} - _STOPWORDS
+    words = {w.strip(".,?!()").lower() for w in query.split()} - _STOPWORDS - {""}  # "?" alone strips to ""
     scored = [(sum(w in fact.lower() for w in words), fact) for fact in FACTS]
     return [fact for score, fact in sorted(scored, key=lambda pair: -pair[0]) if score > 0][:limit]
 

@@ -178,9 +178,11 @@ agent = create_deep_agent(
     checkpointer=InMemorySaver(),          # required: the paused run must be saved somewhere
 )
 result = agent.invoke(request, config)
-if result.get("__interrupt__"):
-    result = agent.invoke(Command(resume={"decisions": [{"type": "approve"}]}), config)   # same thread_id
+while interrupts := result.get("__interrupt__"):
+    answers = {i.id: {"decisions": [{"type": "approve"} for _ in i.value["action_requests"]]} for i in interrupts}
+    result = agent.invoke(Command(resume=answers), config)                                 # same thread_id
 ```
+Answers are grouped by interrupt id because more than one pause can be waiting (two subagents working in parallel can each stop). `helpers.resume_with` does this for every script.
 Permission rules are checked top to bottom and the **first match wins**. No match means allowed.
 **Look for:** a denied read is not a crash. The agent gets `Error: permission denied for read on /secrets/api-keys.txt` as the tool result and carries on. Nothing is published until you decide.
 
@@ -308,7 +310,7 @@ uv run 10_structured_output_and_context.py
 uv run 11_code_execution.py                 # interactive: approve each shell command
 uv run 12_customizing_the_harness.py
 uv run 13_research_agent.py "HNSW or IVF for 5 million vectors?"   # interactive: asks before saving
-uv run pytest                               # 25 offline tests, no API key needed
+uv run pytest                               # 30 offline tests, no API key needed
 ```
 The model comes from `LLM_MODEL` in the repo-root `.env` (default `openai:gpt-6-luna`). Deep agents depend on reliable tool calling and on following long instructions, so a strong model gives much better results here than a small local one.
 
@@ -318,10 +320,10 @@ The model comes from `LLM_MODEL` in the repo-root `.env` (default `openai:gpt-6-
 | [`CONCEPTS.md`](CONCEPTS.md) | Every feature in plain words: what, why, how to switch it on, common mistakes |
 | [`CHEATSHEET.md`](CHEATSHEET.md) | One-page reference: arguments, tools, backends, modes, defaults |
 | `library.py` | Offline fact library, the `search_library` tool and sample notes |
-| `helpers.py` | `user()` input builder; `ToolSpy` and `PromptSpy` to see what the model is given |
+| `helpers.py` | `user()` input builder; `resume_with()` for approvals; `ToolSpy` and `PromptSpy` to see what the model is given |
 | `workspace/` | A memory file (`AGENTS.md`) and two skills (`tech-brief`, `comparison-table`) |
 | `01` … `13` | One script per section, each with a `build_agent(model)` you can reuse |
-| `tests/` | 25 offline tests: a scripted fake model drives every script |
+| `tests/` | 30 offline tests: a scripted fake model drives every script |
 
 ## Exercises
 1. **(1)** Ask a question that needs no research. Does the deep agent still use the extra tools? What does that say about cost?

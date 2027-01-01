@@ -158,7 +158,7 @@ description: Use when the user asks for a brief or recommendation that compares 
 | `edit` | run it, but with your changed arguments |
 | `reject` | don't run it, and tell the agent why |
 
-Then you continue the same conversation with `Command(resume={"decisions": [...]})`.
+Then you continue the same conversation with `Command(resume=...)`, giving one decision per waiting call. If two subagents are working at the same time, both can be waiting at once, so the answers are labelled with each pause's id. `helpers.resume_with` in this module does the labelling for you.
 
 **Permissions** are about *places*. You write rules for file paths:
 ```python
@@ -172,6 +172,8 @@ FilesystemPermission(operations=["write"], paths=["/sources/**"], mode="deny")
 - No `checkpointer`. A paused run has to be saved somewhere, or it cannot be resumed.
 - Resuming with a different `thread_id`. It must be the same conversation.
 - Putting a broad `allow` rule above a narrow `deny` rule. The `deny` is never reached.
+- Looking only at the first pause. Handle every entry in `result["__interrupt__"]`.
+- Telling the agent to "stop if anything is denied". One blocked file then ends the whole job. Say "don't retry it, carry on with the rest".
 
 ## 8. Streaming (watching it work)
 **What:** `agent.stream(...)` hands you events while the agent is still running.
