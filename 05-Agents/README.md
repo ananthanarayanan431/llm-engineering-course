@@ -1,6 +1,6 @@
 # Stage 05 · Agents
 
-An agent is a loop where the model decides which tools to call until a task is done (you wrote one by hand in [01-Foundations/07](../01-Foundations/07-Tool-Calling-and-Agent-Loop)). This stage goes from the classic ReAct pattern to the current stack: **LangGraph**, LangChain 1.x `create_agent` with middleware, memory, **MCP** and multi-agent systems.
+An agent is a loop where the model decides which tools to call until a task is done (you wrote one by hand in [01-Foundations/07](../01-Foundations/07-Tool-Calling-and-Agent-Loop)). This stage goes from the classic ReAct pattern to the current stack: **LangGraph**, LangChain 1.x `create_agent` with middleware, memory, **MCP**, multi-agent systems and the **Deep Agents** harness.
 
 ## Learning goals
 - Understand the ReAct pattern and how tools are wired into an agent
@@ -9,6 +9,7 @@ An agent is a loop where the model decides which tools to call until a task is d
 - Give agents short-term and long-term memory
 - Expose and consume tools through the Model Context Protocol (MCP)
 - Build agentic RAG and decide when multi-agent is worth its cost
+- Use the Deep Agents harness for long tasks: planning, files as working memory, subagents and skills
 
 ## Projects, in order
 **Part A: classic agents (2023–24 APIs, still useful for the concepts)**
@@ -31,6 +32,7 @@ An agent is a loop where the model decides which tools to call until a task is d
 | 09 | [MCP Server & Client](09-MCP-Server-and-Client) | Build an MCP server; use it from an agent, MCP Inspector and Claude | own |
 | 10 | [Agentic RAG](10-Agentic-RAG) | Grade → rewrite → retry → generate with citations → groundedness check | own |
 | 11 | [Multi-Agent Supervisor](11-Multi-Agent-Supervisor) | Supervisor and sub-agents, handoffs, when *not* to use multi-agent | own |
+| 12 | [Deep Agents](12-Deep-Agents) | The `create_deep_agent` harness in 13 steps: planning, virtual filesystem, backends, subagents, skills, memory, approvals, streaming, context management, typed output, code execution | own |
 
 > The Part A projects use the legacy `AgentExecutor` / `initialize_agent` APIs. LangChain 1.x replaces them with `create_agent` (project 07). Do Part A for the ideas and Part B for how agents are built today.
 
@@ -39,5 +41,6 @@ An agent is a loop where the model decides which tools to call until a task is d
 - [ ] add an approval step before any tool that writes, pays or deletes
 - [ ] connect an MCP server to an agent and to Claude
 - [ ] argue for a single agent or multiple agents for a given task
+- [ ] say what `create_deep_agent` adds to `create_agent`, and when that is not worth the extra tokens
 
 **← Previous** [Stage 04](../04-Model-Providers) · **Next →** [Stage 06 · Evaluation](../06-Evaluation)
