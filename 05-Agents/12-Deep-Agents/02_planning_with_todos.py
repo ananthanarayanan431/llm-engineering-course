@@ -19,7 +19,7 @@ import sys
 from deepagents import create_deep_agent
 from langchain.agents.middleware import TodoListMiddleware
 
-from helpers import user
+from helpers import plan_items, user
 from library import search_library
 from llm_config import get_chat_model
 
@@ -28,7 +28,6 @@ SYSTEM_PROMPT = (
     "call write_todos with your plan. Keep exactly one item in_progress, and mark items completed "
     "as soon as they are done. Use search_library for facts."
 )
-ICONS = {"pending": "[ ]", "in_progress": "[>]", "completed": "[x]"}
 
 
 def build_agent(model):
@@ -41,7 +40,7 @@ def build_agent(model):
 
 
 def format_todos(todos: list[dict]) -> str:
-    return "\n".join(f"  {ICONS.get(todo.get('status'), '[?]')} {todo.get('content', '')}" for todo in todos)
+    return "\n".join(f"  [{mark}] {text}" for mark, text in plan_items(todos))
 
 
 def run(agent, request: str, show: bool = True) -> dict:

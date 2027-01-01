@@ -26,7 +26,7 @@ from deepagents.backends import CompositeBackend, FilesystemBackend, StateBacken
 from langchain.agents.middleware import TodoListMiddleware
 from langgraph.checkpoint.memory import InMemorySaver
 
-from helpers import resume_with, user
+from helpers import plan_items, resume_with, user
 from library import search_library
 from llm_config import get_chat_model
 
@@ -110,10 +110,9 @@ def run_until_pause(agent, payload, config: dict, show: bool = True) -> tuple:
                         continue
                     printed.add(call["id"])
                     if call["name"] == "write_todos":
-                        marks = {"pending": " ", "in_progress": ">", "completed": "x"}
+                        # these arguments have not been validated yet: plan_items tolerates any shape
                         print("  [main      ] plan: " + "  ".join(
-                            f"[{marks.get(todo.get('status'), '?')}] {todo.get('content', '')}"
-                            for todo in call["args"].get("todos", []) if isinstance(todo, dict)))
+                            f"[{mark}] {text}" for mark, text in plan_items(call["args"].get("todos"))))
                     else:
                         print(f"  [{who:10}] {call['name']}({str(next(iter(call['args'].values()), ''))[:60]!r})")
     return agent.get_state(config).interrupts  # every pause still waiting, each with its id

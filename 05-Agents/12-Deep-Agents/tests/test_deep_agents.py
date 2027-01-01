@@ -279,7 +279,13 @@ def test_plan_is_printed_even_when_written_in_the_same_turn_as_a_search(capsys):
 
 
 def test_unknown_todo_status_does_not_break_the_progress_display(tmp_path, capsys):
+    from helpers import plan_items
+
     assert s2.format_todos([{"content": "x", "status": "done"}]) == "  [?] x"
+    assert plan_items([{"content": "x", "status": ["in_progress"]}]) == [("?", "x")]   # unhashable status
+    assert plan_items(None) == [] and plan_items("oops") == [] and plan_items({"a": 1}) == []
+    assert plan_items(["text", None, {"status": "completed"}, {"content": 7, "status": "pending"}]) == [
+        ("x", ""), (" ", "7")]
 
     main = FakeToolModel([
         tool_call("write_todos", todos=[{"content": "Research", "status": "done"}]),  # not a valid status
@@ -288,6 +294,11 @@ def test_unknown_todo_status_does_not_break_the_progress_display(tmp_path, capsy
     state = s13.run(s13.build_agent(main, data_dir=tmp_path), "go", thread_id="bad-plan")
     assert "[?] Research" in capsys.readouterr().out
     assert state["messages"][-1].text == "Recovered."           # the run went on after the bad call
+
+    for number, bad_todos in enumerate([None, "oops", [{"content": "Research", "status": ["in_progress"]}]]):
+        main = FakeToolModel([tool_call("write_todos", todos=bad_todos), ai("Recovered.")])
+        state = s13.run(s13.build_agent(main, data_dir=tmp_path), "go", thread_id=f"bad-{number}")
+        assert state["messages"][-1].text == "Recovered."       # the stream survived every bad shape
 
 
 def test_two_subagents_pausing_at_once_are_each_approved(tmp_path):

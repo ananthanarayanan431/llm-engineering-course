@@ -41,6 +41,26 @@ def print_trace(result: dict, start: int = 0) -> None:
         print(f"  tool call -> {name}({first[:70]!r})")
 
 
+TODO_MARKS = {"pending": " ", "in_progress": ">", "completed": "x"}
+
+
+def plan_items(todos) -> list[tuple[str, str]]:
+    """A to-do list as (mark, text) pairs for display: ' ' pending, '>' in progress, 'x' done.
+
+    The list can come straight from the model, BEFORE the tool has validated it, so it may be
+    any shape. Showing progress must never crash the run: anything unexpected becomes '?' or
+    is skipped, and the tool's own validation then tells the model what was wrong.
+    """
+    items = []
+    for todo in todos if isinstance(todos, list) else []:
+        if not isinstance(todo, dict):
+            continue
+        status = todo.get("status")
+        mark = TODO_MARKS.get(status, "?") if isinstance(status, str) else "?"
+        items.append((mark, str(todo.get("content", ""))))
+    return items
+
+
 def pending_actions(interrupts) -> list[dict]:
     """Every tool call waiting for a human, across ALL pending interrupts."""
     return [action for interrupt in interrupts or [] for action in interrupt.value["action_requests"]]
